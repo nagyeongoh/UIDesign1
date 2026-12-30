@@ -458,93 +458,81 @@ function createObjectAt(x, y, data) {
   saveObjects();
 }
 
-
 function makeObjectDraggable(obj) {
   let pressTimer = null;
   let isDragging = false;
+  let startX = 0;
+  let startY = 0;
 
-  obj.addEventListener("mousedown", (event) => {
+  obj.addEventListener("pointerdown", (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+
     event.stopPropagation();
+    startX = event.clientX;
+    startY = event.clientY;
 
     pressTimer = setTimeout(() => {
-  isDragging = true;
-  obj.classList.add("dragging");
-
-  trashZone.classList.add("show");
-}, 500);
+      isDragging = true;
+      obj.classList.add("dragging");
+      trashZone.classList.add("show");
+      obj.setPointerCapture?.(event.pointerId);
+    }, 350);
   });
 
-  document.addEventListener("mousemove", (event) => {
-    if (!isDragging) return;
+  obj.addEventListener("pointermove", (event) => {
+    if (!isDragging) {
+      if (Math.hypot(event.clientX - startX, event.clientY - startY) > 12) {
+        clearTimeout(pressTimer);
+      }
+      return;
+    }
 
+    event.preventDefault();
     obj.style.left = event.clientX - obj.offsetWidth / 2 + "px";
     obj.style.top = event.clientY - obj.offsetHeight / 2 + "px";
   });
 
-document.addEventListener("mouseup", () => {
-  clearTimeout(pressTimer);
+  const finishDrag = () => {
+    clearTimeout(pressTimer);
+    if (!isDragging) return;
 
-  if (isDragging) {
+    const objectRect = obj.getBoundingClientRect();
+    const trashRect = trashZone.getBoundingClientRect();
 
-    const objRect =
-      obj.getBoundingClientRect();
-
-    const trashRect =
-      trashZone.getBoundingClientRect();
-
-    const isOverTrash =
-      !(
-        objRect.right < trashRect.left ||
-        objRect.left > trashRect.right ||
-        objRect.bottom < trashRect.top ||
-        objRect.top > trashRect.bottom
-      );
+    const isOverTrash = !(
+      objectRect.right < trashRect.left ||
+      objectRect.left > trashRect.right ||
+      objectRect.bottom < trashRect.top ||
+      objectRect.top > trashRect.bottom
+    );
 
     if (isOverTrash) {
-
-      objects =
-        objects.filter(item => item !== obj);
-
+      objects = objects.filter((item) => item !== obj);
       obj.remove();
-
-      saveObjects();
-
     } else {
-
-      const centerX =
-        objRect.left +
-        objRect.width / 2;
-
-      const centerY =
-        objRect.top +
-        objRect.height / 2;
-
       obj.dataset.xRatio =
-        centerX / stage.clientWidth;
-
+        (objectRect.left + objectRect.width / 2) / stage.clientWidth;
       obj.dataset.yRatio =
-        centerY / stage.clientHeight;
-
-      saveObjects();
+        (objectRect.top + objectRect.height / 2) / stage.clientHeight;
     }
 
+    saveObjects();
     isDragging = false;
     obj.classList.remove("dragging");
-
     trashZone.classList.remove("show");
-  }
-});
+  };
+
+  obj.addEventListener("pointerup", finishDrag);
+  obj.addEventListener("pointercancel", finishDrag);
 
   obj.addEventListener("dblclick", (event) => {
-  event.stopPropagation();
+    event.stopPropagation();
 
-  const ok = confirm("이 물체를 삭제할까요?");
+    if (!confirm("이 물체를 삭제할까요?")) return;
 
-  if (!ok) return;
-
-  objects = objects.filter(item => item !== obj);
-  obj.remove();
-  saveObjects();
+    objects = objects.filter((item) => item !== obj);
+    obj.remove();
+    saveObjects();
   });
 }
 
